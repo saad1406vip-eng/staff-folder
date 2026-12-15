@@ -42,7 +42,9 @@ function persistEmployees() {
 }
 
 let employees = loadEmployees();
-let SETTINGS = Object.assign({ headName: 'سعد علي سعد القرني', directorName: 'محمد بن سعيد القرني' },
+let SETTINGS = Object.assign({ headName: 'سعد علي سعد القرني', directorName: 'محمد بن سعيد القرني',
+    // قرار التكليف برئاسة قسم المختبر (عدّل الرقم والتاريخ هنا عند الحاجة)
+    headDecisionNo: '3830-48-000485', headDecisionDate: '1448/03/26هـ' },
     (() => { try { return JSON.parse(safeGet(SETTINGS_KEY) || '{}'); } catch (e) { return {}; } })());
 
 function esc(v) {
@@ -712,6 +714,19 @@ function formatDateTime(datetimeStr) {
     return date.toLocaleString('ar-SA', options);
 }
 
+function formatDayDate(dateStr) {
+    if (!dateStr) return '';
+    const d = new Date(dateStr + 'T12:00:00');
+    const day = d.toLocaleDateString('ar', { weekday: 'long' });
+    let hijri = '';
+    try {
+        const p = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(d);
+        const g = t => (p.find(x => x.type === t) || {}).value;
+        hijri = ` الموافق ${g('year')}/${g('month')}/${g('day')}هـ`;
+    } catch (e) {}
+    return `يوم ${day} بتاريخ ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}م${hijri}`;
+}
+
 function formatDate(dateStr) {
     if (!dateStr) return '';
     const date = new Date(dateStr);
@@ -818,23 +833,27 @@ function generateDocument() {
             <div class="doc-signatures"><div class="signature"><p>رئيس قسم المختبر</p><div class="line">${SETTINGS.headName}</div></div></div>
         `;
     } else if (formType === 'assignment') {
-        // ... (كود التكليف الداخلي) ...
+        // تكليف داخلي
         const dept = document.getElementById('assignmentDept').value;
-        const device = document.getElementById('assignmentDevice').value;
         if (!dept) { alert('الرجاء اختيار القسم.'); return; }
-        const deptDisplay = device ? `${dept} (${device})` : dept;
         docHTML = `
-            <h1 class="doc-title">تكليف داخلي</h1>
-            <table class="doc-table"><thead><tr><th>الاسم</th><th>الرقم الوظيفي</th><th>القسم / الجهاز</th></tr></thead><tbody><tr><td>${emp.name}</td><td>${emp.id}</td><td>${deptDisplay}</td></tr></tbody></table>
+            <h1 class="doc-title">قرار تكليف داخلي</h1>
+            <table class="doc-table"><thead><tr><th>الاسم</th><th>الرقم الوظيفي</th><th>القسم المكلَّف به</th></tr></thead><tbody><tr><td>${emp.name}</td><td>${emp.id}</td><td>${dept}</td></tr></tbody></table>
             <div class="doc-body">
-                <p><strong>المكرم /</strong> ${emp.name} &nbsp;&nbsp;&nbsp; <strong>الرقم الوظيفي:</strong> ${emp.id}</p>
-                <p>السلام عليكم ورحمة الله وبركاته وبعد ..</p>
-                <p>إن مدير مختبر مستشفى سبت العلايه، وبناءً على الصلاحيات الممنوحه له ، وبناءً على ما تقتضيه مصلحه العمل، ولثقتنا فيكم اعتمدنا تكليفكم نظاماً بالعمل بقسم <strong>(${deptDisplay})</strong> اعتباراً من تاريخه حتى اشعار لاحق.</p>
+                <p><strong>المكرم /</strong> ${emp.name} &nbsp;&nbsp;&nbsp;&nbsp; <strong>المحترم</strong></p>
+                <p>السلام عليكم ورحمة الله وبركاته، وبعد:</p>
+                <p>فإن رئيس قسم المختبر بمستشفى سبت العلاية العام، وبناءً على الصلاحيات المخولة له بموجب قرار التكليف برئاسة قسم المختبر رقم <strong>(<span dir="ltr" style="unicode-bidi:isolate">${SETTINGS.headDecisionNo}</span>)</strong> وتاريخ <strong>${SETTINGS.headDecisionDate}</strong>، ونظراً لما تقتضيه مصلحة العمل، ولما نعهده فيكم من كفاءة وحرص،</p>
+                <p><strong>فقد تقرر ما يلي:</strong></p>
+                <ol>
+                    <li>تكليفكم بالعمل في قسم <strong>${dept}</strong> بالمختبر، اعتباراً من تاريخه وحتى إشعار آخر.</li>
+                    <li>تتولون جميع المهام والأعمال المنوطة بالقسم، مع الالتزام بالسياسات والإجراءات المعتمدة ومعايير الجودة وسلامة المرضى.</li>
+                    <li>لا يترتب على هذا التكليف أي ميزة مالية أو إدارية إلا ما يقره النظام.</li>
+                </ol>
+                <p>متمنين لكم التوفيق والسداد.</p>
             </div>
-            <div class="doc-copies"><p><strong>نسخه للموظف</strong></p><p><strong>نسخه بملف الموظف بالمختبر</strong></p><p><strong>نسخه بملف التكاليف بالمختبر</strong></p><p><strong>نسخه لادارة الحفظ والإرشيف</strong></p></div>
+            <div class="doc-copies"><p><strong>نسخة للموظف</strong></p><p><strong>نسخة بملف الموظف بالمختبر</strong></p><p><strong>نسخة بملف التكاليف بالمختبر</strong></p><p><strong>نسخة لإدارة الحفظ والأرشيف</strong></p></div>
             <div class="doc-signatures">
-                <div class="signature"><p>رئيس قسم المختبر</p><div class="line">${SETTINGS.headName}</div></div>
-                <div class="signature"><p>مدير مستشفى سبت العلايه العام للمصادقه</p><div class="line">${SETTINGS.directorName}</div></div>
+                <div class="signature"><p>رئيس قسم المختبر</p><div class="line">${SETTINGS.headName}</div><p style="margin-top: 10px;">التوقيع: ....................</p></div>
             </div>
         `;
     } else if (formType === 'shift_cover') {
@@ -901,48 +920,51 @@ function generateDocument() {
             <div class="doc-signatures"><div class="signature"><p>رئيس قسم المختبر</p><div class="line">${SETTINGS.headName}</div></div></div>
         `;
     } else if (formType === 'withdrawal') {
-        // ... (كود الانسحاب) ...
-        const datetime = document.getElementById('withdrawalDateTime').value;
+        // خطاب انسحاب عن العمل
+        const date = document.getElementById('withdrawalDate').value;
+        const from = document.getElementById('withdrawalFrom').value;
+        const to = document.getElementById('withdrawalTo').value;
         const notes = document.getElementById('withdrawalNotes').value;
-        if (!datetime) { alert('الرجاء إدخال التاريخ.'); return; }
-        const formattedDateTime = formatDateTime(datetime);
+        if (!date || !from || !to) { alert('الرجاء إدخال التاريخ ووقت الانسحاب ونهاية الدوام.'); return; }
+        const dayDate = formatDayDate(date);
+        const fFrom = formatTime(from), fTo = formatTime(to);
         const notesSection = notes ? `<p><strong>ملاحظات:</strong> ${notes}</p>` : '';
         docHTML = `
             <h1 class="doc-title">خطاب انسحاب عن العمل</h1>
             <p style="text-align:center; font-size:1rem; margin-bottom:15px;"><strong>إلى:</strong> إدارة مراقبة انتظام الموارد البشرية</p>
             <table class="doc-table"><thead><tr><th>الاسم</th><th>الرقم الوظيفي</th><th>القسم</th></tr></thead><tbody><tr><td>${emp.name}</td><td>${emp.id}</td><td>قسم المختبر</td></tr></tbody></table>
             <div class="doc-body">
-                <p><strong>الموضوع:</strong> انسحاب من العمل بتاريخ <strong>${formattedDateTime}</strong></p>
-                <p>السلام عليكم ورحمة الله وبركاته وبعد ..</p>
-                <p>نفيدكم بأن الموظف الموضح بياناته أعلاه قد انسحب من العمل خلال فترة عمله المجدولة بتاريخ <strong>${formattedDateTime}</strong>، دون إذن مسبق أو عذر مقبول، مما ترتب عليه نقص مفاجئ في القوى العاملة خلال فترة العمل.</p>
-                <p>وقد استدعى ذلك إعادة توزيع الموظفين الموجودين وتغطية مهام الموظف المذكور، الأمر الذي أثر على التوزيع التشغيلي للمختبر وأوجد إرباكاً في خطة العمل المعتمدة، وحمّل بقية الفريق مهام إضافية لتغطية النقص لضمان استمرارية العمل وعدم تأثر الخدمة المقدمة للمرضى والمراجعين.</p>
+                <p><strong>الموضوع:</strong> انسحاب من العمل ${dayDate}</p>
+                <p>السلام عليكم ورحمة الله وبركاته، وبعد:</p>
+                <p>نفيدكم بأن الموظف الموضحة بياناته أعلاه قد انسحب من العمل ${dayDate}، وذلك من الساعة <strong>(${fFrom})</strong> حتى الساعة <strong>(${fTo})</strong> خلال فترة عمله المجدولة، دون إذن مسبق أو عذر مقبول.</p>
+                <p>وقد ترتب على ذلك نقص مفاجئ في القوى العاملة، استدعى إعادة توزيع الموظفين المتواجدين وتكليفهم بتغطية مهامه، مما أربك خطة العمل المعتمدة وحمّل بقية الفريق أعباءً إضافية لضمان استمرارية الخدمة المقدمة للمرضى والمراجعين.</p>
                 ${notesSection}
-                <p>عليه نأمل من إدارتكم اتخاذ الإجراءات النظامية اللازمة حيال هذا الانسحاب وفقاً للوائح والأنظمة المعمول بها.</p>
+                <p>عليه، نأمل من إدارتكم الموقرة اتخاذ الإجراءات النظامية اللازمة حيال هذا الانسحاب وفقاً للوائح والأنظمة المعمول بها.</p>
             </div>
-            <div class="doc-copies"><p><strong>نسخه للموظف</strong></p><p><strong>نسخه لادارة مراقبة انتظام الموارد البشرية</strong></p><p><strong>نسخه بملف الموظف</strong></p><p><strong>نسخه بملف المختبر</strong></p></div>
-            <div class="doc-signatures"><div class="signature"><p>رئيس قسم المختبر</p><div class="line">${SETTINGS.headName}</div></div></div>
+            <div class="doc-copies"><p><strong>نسخة للموظف</strong></p><p><strong>نسخة لإدارة مراقبة انتظام الموارد البشرية</strong></p><p><strong>نسخة بملف الموظف</strong></p><p><strong>نسخة بملف المختبر</strong></p></div>
+            <div class="doc-signatures"><div class="signature"><p>رئيس قسم المختبر</p><div class="line">${SETTINGS.headName}</div><p style="margin-top: 10px;">التوقيع: ....................</p></div></div>
         `;
     } else if (formType === 'sick_leave') {
-        // ... (كود الإجازة المرضية) ...
-        const datetime = document.getElementById('sickLeaveDateTime').value;
+        // خطاب غياب مع إجازة مرضية تحتاج للتحقق
+        const date = document.getElementById('sickLeaveDate').value;
         const notes = document.getElementById('sickLeaveNotes').value;
-        if (!datetime) { alert('الرجاء إدخال التاريخ.'); return; }
-        const formattedDateTime = formatDateTime(datetime);
+        if (!date) { alert('الرجاء إدخال تاريخ الغياب.'); return; }
+        const dayDate = formatDayDate(date);
         const notesSection = notes ? `<p><strong>ملاحظات:</strong> ${notes}</p>` : '';
         docHTML = `
-            <h1 class="doc-title">خطاب غياب مع إجازة مرضية (تحتاج للتحقق)</h1>
+            <h1 class="doc-title">طلب التحقق من إجازة مرضية</h1>
             <p style="text-align:center; font-size:1rem; margin-bottom:15px;"><strong>إلى:</strong> إدارة مراقبة انتظام الموارد البشرية</p>
             <table class="doc-table"><thead><tr><th>الاسم</th><th>الرقم الوظيفي</th><th>القسم</th></tr></thead><tbody><tr><td>${emp.name}</td><td>${emp.id}</td><td>قسم المختبر</td></tr></tbody></table>
             <div class="doc-body">
-                <p><strong>الموضوع:</strong> غياب مع إجازة مرضية تحتاج للتحقق بتاريخ <strong>${formattedDateTime}</strong></p>
-                <p>السلام عليكم ورحمة الله وبركاته وبعد ..</p>
-                <p>نفيدكم بأن الموظف الموضح بياناته أعلاه قد تغيب عن العمل خلال فترة عمله المجدولة بتاريخ <strong>${formattedDateTime}</strong>، وقد أفاد بوجود إجازة مرضية، إلا أن الإجازة المرضية المقدمة تحتاج إلى التحقق من صحتها من قبل الجهات المختصة.</p>
-                <p>ونظراً لأن غياب الموظف حدث خلال فترة عمله المجدولة، وما ترتب عليه من نقص مفاجئ في القوى العاملة وإعادة توزيع الموظفين الموجودين لضمان استمرارية العمل، فقد أثر ذلك على خطة التوزيع التشغيلي المعتمدة للمختبر، وحمّل بقية الفريق مهام إضافية لتغطية النقص وعدم تأثر الخدمة المقدمة للمرضى والمراجعين.</p>
+                <p><strong>الموضوع:</strong> غياب عن العمل مع إجازة مرضية تحتاج إلى التحقق</p>
+                <p>السلام عليكم ورحمة الله وبركاته، وبعد:</p>
+                <p>نفيدكم بأن الموظف الموضحة بياناته أعلاه تغيّب عن العمل ${dayDate} خلال فترة عمله المجدولة، وقدّم إجازة مرضية عن مدة غيابه، ونظراً لحاجة هذه الإجازة إلى التحقق من صحتها، فإننا نرفعها لإدارتكم للتحقق منها لدى الجهة الصحية المُصدِرة لها.</p>
+                <p>علماً بأن هذا الغياب تسبّب في نقص مفاجئ في القوى العاملة، استدعى إعادة توزيع الموظفين المتواجدين وتكليفهم بتغطية مهامه، حرصاً على استمرارية الخدمة المقدمة للمرضى والمراجعين.</p>
                 ${notesSection}
-                <p>عليه نأمل من إدارتكم التحقق من الإجازة المرضية واتخاذ الإجراءات النظامية اللازمة وفقاً للوائح والأنظمة المعمول بها.</p>
+                <p>عليه، نأمل من إدارتكم الموقرة التحقق من الإجازة المرضية وإفادتنا بالنتيجة، واتخاذ الإجراءات النظامية اللازمة وفقاً للوائح والأنظمة المعمول بها.</p>
             </div>
-            <div class="doc-copies"><p><strong>نسخه للموظف</strong></p><p><strong>نسخه لادارة مراقبة انتظام الموارد البشرية</strong></p><p><strong>نسخه بملف الموظف</strong></p><p><strong>نسخه بملف المختبر</strong></p></div>
-            <div class="doc-signatures"><div class="signature"><p>رئيس قسم المختبر</p><div class="line">${SETTINGS.headName}</div></div></div>
+            <div class="doc-copies"><p><strong>نسخة للموظف</strong></p><p><strong>نسخة لإدارة مراقبة انتظام الموارد البشرية</strong></p><p><strong>نسخة بملف الموظف</strong></p><p><strong>نسخة بملف المختبر</strong></p></div>
+            <div class="doc-signatures"><div class="signature"><p>رئيس قسم المختبر</p><div class="line">${SETTINGS.headName}</div><p style="margin-top: 10px;">التوقيع: ....................</p></div></div>
         `;
     } else if (formType === 'absence_pattern') {
         // ... (كود نمط الغياب) ...

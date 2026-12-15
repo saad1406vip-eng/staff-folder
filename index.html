@@ -246,29 +246,14 @@
                     <label>القسم:</label>
                     <select id="assignmentDept" class="form-control">
                         <option value="">-- اختر القسم --</option>
-                        <option value="استقبال">استقبال</option>
-                        <option value="كيمياء">كيمياء</option>
-                        <option value="هرمون">هرمون</option>
-                        <option value="مناعة">مناعة</option>
-                        <option value="بكتيريا">بكتيريا</option>
-                        <option value="بنك دم">بنك دم</option>
-                        <option value="علم أمراض الدم">علم أمراض الدم</option>
-                        <option value="فيروسات">فيروسات</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>الجهاز (اختياري):</label>
-                    <select id="assignmentDevice" class="form-control">
-                        <option value="">-- اختر الجهاز (إن وجد) --</option>
-                        <option value="Siemens Atellica">Siemens Atellica</option>
-                        <option value="Cobas Pure (C303 + e402)">Cobas Pure (C303 + e402)</option>
-                        <option value="Cobas c311">Cobas c311</option>
-                        <option value="Cobas e411">Cobas e411</option>
-                        <option value="Dimension EXL 200">Dimension EXL 200</option>
-                        <option value="Mini VIDAS">Mini VIDAS</option>
-                        <option value="VARIANT II">VARIANT II</option>
-                        <option value="Alcor iSED">Alcor iSED</option>
-                        <option value="Beckman Coulter iChem Velocity">Beckman Coulter iChem Velocity</option>
+                        <option value="الاستقبال وسحب العينات">الاستقبال وسحب العينات</option>
+                        <option value="الكيمياء الحيوية">الكيمياء الحيوية</option>
+                        <option value="الهرمونات">الهرمونات</option>
+                        <option value="المناعة والأمصال">المناعة والأمصال</option>
+                        <option value="الأحياء الدقيقة (البكتيريا)">الأحياء الدقيقة (البكتيريا)</option>
+                        <option value="بنك الدم">بنك الدم</option>
+                        <option value="أمراض الدم">أمراض الدم</option>
+                        <option value="الفيروسات">الفيروسات</option>
                     </select>
                 </div>
             </div>
@@ -357,8 +342,16 @@
 
             <div id="fieldWithdrawal" class="form-section" style="display:none;">
                 <div class="form-group">
-                    <label>تاريخ ووقت الانسحاب:</label>
-                    <input type="datetime-local" id="withdrawalDateTime" class="form-control">
+                    <label>تاريخ الانسحاب:</label>
+                    <input type="date" id="withdrawalDate" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label>من الساعة (وقت الانسحاب):</label>
+                    <input type="time" id="withdrawalFrom" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label>إلى الساعة (نهاية الدوام المجدول):</label>
+                    <input type="time" id="withdrawalTo" class="form-control">
                 </div>
                 <div class="form-group">
                     <label>ملاحظات إضافية (اختياري):</label>
@@ -368,8 +361,8 @@
 
             <div id="fieldSickLeave" class="form-section" style="display:none;">
                 <div class="form-group">
-                    <label>تاريخ ووقت الغياب:</label>
-                    <input type="datetime-local" id="sickLeaveDateTime" class="form-control">
+                    <label>تاريخ الغياب:</label>
+                    <input type="date" id="sickLeaveDate" class="form-control">
                 </div>
                 <div class="form-group">
                     <label>ملاحظات إضافية (اختياري):</label>

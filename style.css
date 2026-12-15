@@ -667,6 +667,8 @@ textarea.form-control {
 .document-area .doc-copies p { margin-bottom: 3px; }
 .document-area .doc-signatures { display: flex; justify-content: space-between; margin-top: 30px; font-size: 1rem; break-inside: avoid; }
 .document-area .doc-signatures .signature { text-align: center; min-width: 180px; }
+/* توقيع واحد (رئيس القسم): على اليسار */
+.document-area .doc-signatures .signature:only-child { margin-inline-start: auto; }
 .document-area .doc-signatures .signature .line { border-top: 2px solid #000; margin-top: 28px; padding-top: 6px; font-weight: 700; }
 
 /* =========================================
