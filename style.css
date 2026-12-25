@@ -811,3 +811,22 @@ textarea.form-control {
 .document-area.fit1 { zoom: 0.94; }
 .document-area.fit2 { zoom: 0.88; }
 .document-area.fit3 { zoom: 0.82; }
+
+/* ===== التعميم الداخلي (التصميم المعتمد) ===== */
+#printRoot .sheet-inner > .document-area:has(> .circ) { height: 100%; }
+.document-area .circ { height: 100%; display: flex; flex-direction: column; line-height: 2; font-size: 1rem; padding: 0 2.5%; }
+.document-area .circ p { margin: 0; }
+.document-area .circ .circ-date { font-size: .85rem; color: #222; margin-bottom: 14px; text-align: left; }
+.document-area .circ .circ-title { text-align: center; color: #1a5c96; font-size: 1.55rem; font-weight: 800; margin: 0; line-height: 1.5; }
+.document-area .circ .circ-subject { text-align: center; color: #1a5c96; font-weight: 700; font-size: 1.05rem; line-height: 1.6; }
+.document-area .circ .circ-to { text-align: center; font-size: .85rem; color: #333; margin-bottom: 26px; line-height: 1.6; }
+.document-area .circ .circ-greet { margin-bottom: 14px; }
+.document-area .circ .circ-par { text-align: justify; text-indent: 1.6em; margin-bottom: 14px; line-height: 2.05; }
+.document-area .circ .circ-item { text-align: justify; margin: 0 1.6em 8px 0; }
+.document-area .circ .circ-item.sub { margin-right: 3em; }
+.document-area .circ .circ-close { margin: 4px 0 30px; }
+.document-area .circ .circ-sign { align-self: flex-end; text-align: center; min-width: 200px; margin-left: 5%; font-size: .92rem; line-height: 1.6; break-inside: avoid; }
+.document-area .circ .circ-sign p { margin-bottom: 14px; }
+.document-area .circ .circ-sign .nm { font-weight: 800; font-size: 1rem; }
+.document-area .circ .circ-end { flex: 1 0 auto; display: flex; flex-direction: column; break-inside: avoid; }
+.document-area .circ .circ-copies { margin-top: auto; padding-top: 16px; font-size: .74rem; line-height: 1.6; color: #222; break-inside: avoid; }

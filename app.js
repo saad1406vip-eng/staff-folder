@@ -554,7 +554,7 @@ function buildSheets(innerHTML, letterhead, landscape) {
         if (node.nodeType === 1 && node.tagName === 'TABLE' && node.tBodies[0] && node.tBodies[0].rows.length > 1) {
             splitTable(node); return;
         }
-        const keepWhole = node.nodeType === 1 && node.classList && (node.classList.contains('doc-signatures') || node.classList.contains('signature'));
+        const keepWhole = node.nodeType === 1 && node.classList && (node.classList.contains('doc-signatures') || node.classList.contains('signature') || node.classList.contains('circ-end'));
         if (node.nodeType === 1 && node.children.length > 1 && !NO_SPLIT_TAGS.includes(node.tagName) && !keepWhole) {
             const tpl = node.cloneNode(false);
             chain.push(tpl);
@@ -907,6 +907,10 @@ function toggleAssignmentRole() {
     const box = document.getElementById('assignmentExtras');
     box.innerHTML = ASSIGN_EXTRA_KEYS.filter(k => k !== key).map(k =>
         `<label class="trainee-checkbox"><input type="checkbox" value="${k}"><span>${ASSIGN_ROLES[k].label}</span></label>`).join('');
+    // العمل في قسم: بدون اعتماد المساعد وإقرار الموظف افتراضياً (مثل الصيغة المعتمدة)، ويمكن تفعيلهما يدوياً
+    const plain = key === 'section_member';
+    document.getElementById('assignmentApproval').checked = !plain;
+    document.getElementById('assignmentAck').checked = !plain;
 }
 
 function generateDocument() {
@@ -1009,6 +1013,34 @@ function generateDocument() {
         const startTxt = startVal ? `اعتباراً من تاريخ <strong>${formatDate(startVal)}</strong>` : 'اعتباراً من تاريخه';
         const withApproval = document.getElementById('assignmentApproval').checked;
         const withAck = document.getElementById('assignmentAck').checked;
+        if (roleKey === 'section_member' && extras.length === 0) {
+            // العمل في قسم: الصيغة المعتمدة للتكليف بالعمل في قسم
+            const startPlain = startVal ? `اعتباراً من تاريخ <strong>${formatDate(startVal)}</strong>` : 'اعتباراً من تاريخه';
+            docHTML = `
+            <h1 class="doc-title">قرار تكليف داخلي</h1>
+            <table class="doc-table"><thead><tr><th>الاسم</th><th>الرقم الوظيفي</th><th>القسم المكلَّف به</th></tr></thead><tbody><tr><td>${esc(emp.name)}</td><td>${esc(emp.id)}</td><td>${esc(dept)}</td></tr></tbody></table>
+            <div class="doc-body">
+                <p><strong>المكرم /</strong> ${esc(emp.name)} &nbsp;&nbsp;&nbsp;&nbsp; <strong>المحترم</strong></p>
+                <p>السلام عليكم ورحمة الله وبركاته، وبعد:</p>
+                <p>فإن رئيس قسم المختبر بمستشفى سبت العلاية العام، وبناءً على الصلاحيات المخولة له بموجب قرار التكليف برئاسة قسم المختبر رقم <strong>(<span dir="ltr" style="unicode-bidi:isolate">${SETTINGS.headDecisionNo}</span>)</strong> وتاريخ <strong>${SETTINGS.headDecisionDate}</strong>، ونظراً لما تقتضيه مصلحة العمل، ولما نعهده فيكم من كفاءة وحرص،</p>
+                <p><strong>فقد تقرر ما يلي:</strong></p>
+                <ol>
+                    <li>تكليفكم بالعمل في قسم <strong>${esc(dept)}</strong> بالمختبر، ${startPlain} وحتى إشعار آخر.</li>
+                    <li>تتولون جميع المهام والأعمال المنوطة بالقسم، مع الالتزام بالسياسات والإجراءات المعتمدة ومعايير الجودة وسلامة المرضى.</li>
+                    <li>لا يترتب على هذا التكليف أي ميزة مالية أو إدارية إلا ما يقره النظام.</li>
+                </ol>
+                <p>متمنين لكم التوفيق والسداد.</p>
+            </div>
+            <div class="doc-copies"><p><strong>نسخة للموظف</strong></p><p><strong>نسخة بملف الموظف بالمختبر</strong></p><p><strong>نسخة بملف التكاليف بالمختبر</strong></p><p><strong>نسخة لإدارة الحفظ والأرشيف</strong></p></div>
+            <div class="doc-signatures">
+                <div class="signature"><p>رئيس قسم المختبر</p><div class="line">${SETTINGS.headName}</div><p style="margin-top: 10px;">التوقيع: ....................</p></div>
+                ${withApproval ? `<div class="signature"><p>يُعتمد،<br>المساعد للخدمات الطبية المساندة</p><div class="line">${SETTINGS.assistantName || ''}</div><p style="margin-top: 10px;">التوقيع: ....................</p></div>` : ''}
+            </div>
+            ${withAck ? `<div style="margin-top:10px;border:1px dashed #000;padding:5px 10px;font-size:.85rem;break-inside:avoid"><strong>إقرار الموظف:</strong> أقر بأنني اطلعت على هذا التكليف واستلمت نسخة منه، وألتزم بما ورد فيه.<div style="display:flex;justify-content:space-between;margin-top:10px"><span>الاسم: ${esc(emp.name)}</span><span>التوقيع: ....................</span><span>التاريخ: ..../..../........</span></div></div>` : ''}`;
+            closeGeneratorModal();
+            printDocument(`<div class="document-area">${docHTML}</div>`, { letterhead: true });
+            return;
+        }
         const titleOf = k => ASSIGN_ROLES[k].needsDept ? `${ASSIGN_ROLES[k].label} ${ASSIGN_ROLES[k].deptWord}${dept}` : ASSIGN_ROLES[k].label;
         const allKeys = [roleKey].concat(extras);
         const titles = allKeys.map(titleOf);
@@ -1295,40 +1327,33 @@ function generateDocument() {
             </div>
         `;
     } else if (formType === 'circular') {
-        // ... (كود التعميم) ...
-        const subject = document.getElementById('circularSubject').value;
+        // تعميم داخلي (التصميم المعتمد)
+        const subject = document.getElementById('circularSubject').value.trim();
         const body = document.getElementById('circularBody').value;
-        if (!subject || !body) { alert('الرجاء إكمال الحقول.'); return; }
+        if (!subject || !body.trim()) { alert('الرجاء إكمال الحقول.'); return; }
         const today = new Date();
-        const formattedDate = `${today.getDate()} / ${today.getMonth() + 1} / ${today.getFullYear()}م`;
-        const formattedBody = body.split('\n').filter(line => line.trim() !== '').map(line => {
-            const trimmed = line.trim();
-            if (/^[0-9٠-٩]+[\.\-]/.test(trimmed)) return `<p style="margin-right: 20px;">${trimmed}</p>`;
-            if (/^[\-\•\*]/.test(trimmed)) return `<p style="margin-right: 40px;">${trimmed}</p>`;
-            return `<p>${trimmed}</p>`;
+        let formattedDate;
+        try { formattedDate = today.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }) + 'م'; }
+        catch (e) { formattedDate = `${today.getDate()} / ${today.getMonth() + 1} / ${today.getFullYear()}م`; }
+        const lines = body.split('\n').map(l => l.trim()).filter(l => l !== '');
+        const hasClosing = lines.length && /^شاكرين|^وتفضلوا|^مع خالص/.test(lines[lines.length - 1]);
+        const closing = hasClosing ? lines.pop() : 'شاكرين لكم تعاونكم وحرصكم الدائم على سلامة المرضى وجودة العمل.';
+        const formattedBody = lines.map(t => {
+            if (/^[0-9٠-٩]+[\.\-\)]/.test(t)) return `<p class="circ-item">${esc(t)}</p>`;
+            if (/^[\-\•\*]/.test(t)) return `<p class="circ-item sub">${esc(t)}</p>`;
+            return `<p class="circ-par">${esc(t)}</p>`;
         }).join('');
-        docHTML = `
-            <h1 class="doc-title">تعميم داخلي</h1>
-            <div style="text-align: center; margin-bottom: 20px;">
-                <p style="font-size: 1rem; margin-bottom: 5px;">تجمع عسير الصحي – مستشفى سبت العلاية العام</p>
-                <p style="font-size: 1rem; margin-bottom: 15px;">قسم المختبر</p>
-            </div>
-            <div style="display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 1rem;">
-                <p><strong>التاريخ:</strong> ${formattedDate}</p>
-                <p><strong>الموضوع:</strong> ${subject}</p>
-            </div>
-            <div class="doc-body">
-                <p>إلى جميع منسوبي قسم المختبر المحترمين،</p>
-                <p>السلام عليكم ورحمة الله وبركاته،</p>
-                ${formattedBody}
-            </div>
-            <div class="doc-signatures">
-                <div class="signature" style="margin-right: auto; text-align: right;">
-                    <p>رئيس قسم المختبر</p><div class="line">${SETTINGS.headName}</div>
-                    <p style="margin-top: 10px;">التوقيع: ....................</p>
-                </div>
-            </div>
-        `;
+        docHTML = `<div class="circ">
+            <p class="circ-date">التاريخ: ${formattedDate}</p>
+            <h1 class="circ-title">تعميم داخلي</h1>
+            <p class="circ-subject">بشأن: ${esc(subject)}</p>
+            <p class="circ-to">إلى: جميع منسوبي قسم المختبر وبنك الدم — المحترمين</p>
+            <p class="circ-greet">السلام عليكم ورحمة الله وبركاته، وبعد:</p>
+            ${formattedBody}
+            <p class="circ-close">${esc(closing)}</p>
+            <div class="circ-end"><div class="circ-sign"><p>رئيس قسم المختبر وبنك الدم</p><p class="nm">${esc(SETTINGS.headName)}</p><p>التوقيع: ....................</p></div>
+            <div class="circ-copies"><p>نسخة للمساعد للخدمات الطبية المساندة — مع التحية</p><p>نسخة لمشرف فنيي المختبر للمتابعة</p><p>نسخة بملف التعاميم بالمختبر</p></div></div>
+        </div>`;
     }
     
     closeGeneratorModal();
