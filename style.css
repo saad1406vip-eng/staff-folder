@@ -803,3 +803,7 @@ textarea.form-control {
 .document-area .doc-compact .doc-signatures .signature .line { margin-top: 18px; }
 .document-area .doc-compact .doc-copies { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 6px; }
 .document-area .doc-compact .doc-copies p { margin: 0; }
+.document-area .doc-compact.multi { line-height: 1.42; }
+.document-area .doc-compact.multi .doc-body { font-size: .84rem; }
+.document-area .doc-compact.multi .doc-title { margin-bottom: 6px; }
+.document-area .doc-compact.multi .doc-signatures { margin-top: 8px; }

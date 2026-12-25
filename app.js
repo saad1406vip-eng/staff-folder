@@ -1005,10 +1005,10 @@ function generateDocument() {
         const titles = allKeys.map(titleOf);
         const titlesTxt = titles.length > 1 ? titles.slice(0, -1).join('، ') + ' و' + titles[titles.length - 1] : titles[0];
         const dutyBlocks = allKeys.map(k => {
-            const items = ASSIGN_ROLES[k].duties.map(d => `<li>${d}</li>`).join('');
+            const items = ASSIGN_ROLES[k].duties.slice(0, allKeys.length > 1 ? 3 : 99).map(d => `<li>${d}</li>`).join('');
             return allKeys.length > 1 ? `<p style="margin:6px 0 2px"><strong>مهام ${titleOf(k)}:</strong></p><ul style="margin-top:0">${items}</ul>` : `<ul style="margin-top:0">${items}</ul>`;
         }).join('');
-        docHTML = `<div class="doc-compact">
+        docHTML = `<div class="doc-compact${allKeys.length > 1 ? ' multi' : ''}">
             <h1 class="doc-title">قرار تكليف داخلي</h1>
             <table class="doc-table"><thead><tr><th>الاسم</th><th>الرقم الوظيفي</th><th>المسمى الوظيفي</th><th>التكليف</th></tr></thead><tbody><tr><td>${esc(emp.name)}</td><td>${esc(emp.id)}</td><td>${esc(emp.jobTitle || '')}</td><td>${titles.join('<br>')}</td></tr></tbody></table>
             <div class="doc-body">
