@@ -42,7 +42,7 @@ function persistEmployees() {
 }
 
 let employees = loadEmployees();
-let SETTINGS = Object.assign({ headName: 'سعد علي سعد القرني', directorName: 'محمد بن سعيد القرني',
+let SETTINGS = Object.assign({ headName: 'سعد علي سعد القرني', directorName: 'محمد بن سعيد القرني', assistantName: 'علي عبدالخالق القرني',
     // قرار التكليف برئاسة قسم المختبر (عدّل الرقم والتاريخ هنا عند الحاجة)
     headDecisionNo: '3830-48-000485', headDecisionDate: '1448/03/26هـ' },
     (() => { try { return JSON.parse(safeGet(SETTINGS_KEY) || '{}'); } catch (e) { return {}; } })());
@@ -554,7 +554,8 @@ function buildSheets(innerHTML, letterhead, landscape) {
         if (node.nodeType === 1 && node.tagName === 'TABLE' && node.tBodies[0] && node.tBodies[0].rows.length > 1) {
             splitTable(node); return;
         }
-        if (node.nodeType === 1 && node.children.length > 1 && !NO_SPLIT_TAGS.includes(node.tagName)) {
+        const keepWhole = node.nodeType === 1 && node.classList && (node.classList.contains('doc-signatures') || node.classList.contains('signature'));
+        if (node.nodeType === 1 && node.children.length > 1 && !NO_SPLIT_TAGS.includes(node.tagName) && !keepWhole) {
             const tpl = node.cloneNode(false);
             chain.push(tpl);
             const shell = tpl.cloneNode(false);
@@ -648,6 +649,7 @@ function toggleFormFields() {
     document.getElementById('fieldTrainerAssignment').style.display = (type === 'trainer_assignment') ? 'block' : 'none';
     document.getElementById('fieldWarning').style.display = (type === 'warning') ? 'block' : 'none';
     document.getElementById('fieldAssignment').style.display = (type === 'assignment') ? 'block' : 'none';
+    if (type === 'assignment') resetAssignmentForm();
     document.getElementById('fieldShiftCover').style.display = (type === 'shift_cover') ? 'block' : 'none';
     document.getElementById('fieldAbsence').style.display = (type === 'absence') ? 'block' : 'none';
     document.getElementById('fieldWithdrawal').style.display = (type === 'withdrawal') ? 'block' : 'none';
@@ -828,6 +830,76 @@ function formatTime(timeStr) {
     return `${h12}:${minutes} ${period}`;
 }
 
+// ===== التكليف الداخلي: المسميات وفق الهيكل التنظيمي المعتمد لقسم المختبر وبنك الدم =====
+const ASSIGN_ROLES = {
+    section_member: { label: 'العمل في قسم', deptWord: '', needsDept: true, duties: [
+        'القيام بجميع المهام والأعمال الفنية المنوطة بالقسم وفق جدول العمل المعتمد.',
+        'الالتزام بإجراءات الرقابة النوعية وتوثيق السجلات الخاصة بالقسم.',
+        'إبلاغ مسؤول القسم بأي أعطال أو نقص في المحاليل أو نتائج حرجة.'] },
+    section_head: { label: 'مسؤول', deptWord: 'قسم ', needsDept: true, duties: [
+        'الإشراف الفني والإداري على سير العمل اليومي في القسم وتوزيع المهام على الموظفين.',
+        'متابعة الرقابة النوعية الداخلية والخارجية، ومعايرة الأجهزة وصيانتها الدورية وتوثيق ذلك.',
+        'متابعة مخزون المحاليل والمستهلكات وتواريخ صلاحيتها، والرفع بالاحتياج في وقته.',
+        'تحديث إجراءات العمل القياسية (SOPs) الخاصة بالقسم وتطبيقها، وتدريب الموظفين وتقييم كفاءتهم.',
+        'الرفع لرئيس قسم المختبر بالملاحظات والأعطال وكل ما يؤثر على الخدمة.'] },
+    section_deputy: { label: 'نائب مسؤول', deptWord: 'قسم ', needsDept: true, duties: [
+        'مساندة مسؤول القسم في الإشراف على سير العمل اليومي ومتابعة الرقابة النوعية والمخزون.',
+        'القيام بمهام مسؤول القسم كاملة عند غيابه.',
+        'المشاركة في تدريب الموظفين وتوثيق السجلات الخاصة بالقسم.'] },
+    tech_supervisor: { label: 'مشرف فنيي المختبر', needsDept: false, duties: [
+        'الإشراف على أخصائيي وفنيي المختبر، ومتابعة الحضور والانصراف وتوزيعهم على الأقسام والمناوبات وفق الجدول المعتمد.',
+        'متابعة التزام الموظفين بالسياسات والإجراءات ومعايير الجودة وسلامة المرضى.',
+        'متابعة الجرد الأسبوعي للمحاليل والمستهلكات بالتنسيق مع مسؤولي الأقسام.',
+        'النيابة عن رئيس قسم المختبر عند غيابه فيما يُكلَّف به.'] },
+    medical_director: { label: 'المدير الطبي للمختبر', needsDept: false, duties: [
+        'الإشراف الطبي على نتائج الفحوصات واعتمادها وتفسيرها، ومتابعة النتائج الحرجة وإبلاغها.',
+        'تقديم الاستشارة الطبية للأطباء والأقسام في طلب الفحوصات وتفسير نتائجها.',
+        'مراجعة السياسات والإجراءات الفنية للمختبر من الناحية الطبية.',
+        'الإشراف الطبي على خدمات بنك الدم ومتابعة تفاعلات نقل الدم.'] },
+    quality: { label: 'منسق الجودة', needsDept: false, duties: [
+        'متابعة تطبيق نظام إدارة الجودة في أقسام المختبر ومتطلبات الاعتماد.',
+        'متابعة برامج الرقابة النوعية الداخلية والخارجية وتحليل نتائجها والإجراءات التصحيحية.',
+        'رصد مؤشرات الأداء وأخطاء ما قبل التحليل والحوادث، ورفع التقارير الدورية.',
+        'التنسيق مع إدارة الجودة وسلامة المرضى بالمستشفى.'] },
+    poct: { label: 'منسق فحوصات نقاط الرعاية', needsDept: false, duties: [
+        'الإشراف على أجهزة فحوصات نقاط الرعاية (أجهزة قياس السكر وغيرها) في أقسام المستشفى.',
+        'متابعة الرقابة النوعية للأجهزة وتوثيقها، وصلاحية الشرائط والمحاليل.',
+        'تدريب الكادر التمريضي على الاستخدام الصحيح وتقييم كفاءتهم.',
+        'حصر الأجهزة ومتابعة صيانتها واستبدال المتعطل منها.'] },
+    infection: { label: 'مسؤول مكافحة العدوى بالمختبر', needsDept: false, duties: [
+        'متابعة تطبيق سياسات مكافحة العدوى في المختبر (نظافة الأيدي، أدوات الوقاية، التطهير).',
+        'متابعة التعامل الآمن مع النفايات الطبية والعينات المعدية والانسكابات.',
+        'التنسيق مع إدارة مكافحة العدوى في الإبلاغ عن الأمراض الواجب التبليغ عنها.',
+        'المشاركة في الجولات والتدقيق الدوري وتوثيقه.'] },
+    safety: { label: 'مسؤول السلامة والمرافق بالمختبر', needsDept: false, duties: [
+        'متابعة اشتراطات السلامة في المختبر (طفايات الحريق، مخارج الطوارئ، مغسلة العين، اللوحات الإرشادية).',
+        'متابعة سلامة تخزين المواد الكيميائية وتوفر صحائف بيانات السلامة (SDS).',
+        'رصد ملاحظات المرافق والأعطال والرفع بها للصيانة.',
+        'المشاركة في خطط الإخلاء والتدريب على الطوارئ.'] },
+    training: { label: 'منسق التعليم والتدريب', needsDept: false, duties: [
+        'إعداد خطة التدريب الداخلي الشهرية للمختبر وتنفيذها بالتنسيق مع مسؤولي الأقسام.',
+        'متابعة توثيق محاضر التدريب وسجلات الحضور.',
+        'متابعة برامج التهيئة للموظفين الجدد وتقييم الكفاءة السنوي.',
+        'متابعة ساعات التعليم المستمر والتصنيف المهني للموظفين.'] }
+};
+const ASSIGN_EXTRA_KEYS = ['medical_director', 'quality', 'poct', 'infection', 'safety', 'training'];
+
+function resetAssignmentForm() {
+    document.getElementById('assignmentRole').value = 'section_member';
+    document.getElementById('assignmentDept').value = '';
+    document.getElementById('assignmentStart').value = '';
+    document.getElementById('assignmentApproval').checked = true;
+    document.getElementById('assignmentAck').checked = true;
+    toggleAssignmentRole();
+}
+function toggleAssignmentRole() {
+    const key = document.getElementById('assignmentRole').value;
+    document.getElementById('assignmentDeptGroup').style.display = ASSIGN_ROLES[key].needsDept ? 'block' : 'none';
+    const box = document.getElementById('assignmentExtras');
+    box.innerHTML = ASSIGN_EXTRA_KEYS.filter(k => k !== key).map(k =>
+        `<label class="trainee-checkbox"><input type="checkbox" value="${k}"><span>${ASSIGN_ROLES[k].label}</span></label>`).join('');
+}
+
 function generateDocument() {
     const formType = document.getElementById('formType').value;
     const employeeId = document.getElementById('formEmployee').value;
@@ -847,7 +919,7 @@ function generateDocument() {
         const device = document.getElementById('trainingDevice').value;
         const days = document.getElementById('trainingDays').value;
         if (!dept || !days) { alert('الرجاء إكمال الحقول.'); return; }
-        const deptDisplay = device ? `${dept} (${device})` : dept;
+        const deptDisplay = device ? `${dept}<br><span dir="ltr" style="unicode-bidi:isolate">${device}</span>` : dept;
         docHTML = `
             <h1 class="doc-title">محضر تدريب داخلي</h1>
             <table class="doc-table">
@@ -857,8 +929,8 @@ function generateDocument() {
             <div class="doc-body">
                 <p><strong>المكرم /</strong> ${emp.name}</p>
                 <p>السلام عليكم ورحمة الله وبركاته وبعد ..</p>
-                <p>نظراً لتجويد العمل والإرتقاء بمهارات الموظفين العاملين بقسم المختبر.</p>
-                <p>عليه نأمل منكم التدريب على رأس العمل في القسم الموضح اعلاه لمده <strong>(${days})</strong> يوماً من تاريخه.</p>
+                <p>نظراً لحرصنا على تجويد العمل والارتقاء بمهارات الموظفين العاملين في المختبر،</p>
+                <p>عليه نأمل منكم التدريب على رأس العمل في قسم <strong>${dept}</strong>${device ? ` على جهاز <strong><span dir="ltr" style="unicode-bidi:isolate">${device}</span></strong>` : ''} لمدة <strong>(${days})</strong> يوماً اعتباراً من تاريخه.</p>
             </div>
             <div class="doc-copies">
                 <p><strong>نسخه للموظف</strong></p><p><strong>نسخه لادارة التدريب</strong></p><p><strong>نسخه بملف الموظف</strong></p><p><strong>نسخه بملف التدريب بالمختبر</strong></p>
@@ -890,7 +962,7 @@ function generateDocument() {
             <div class="doc-body">
                 <p><strong>المكرم /</strong> ${trainer.name}</p>
                 <p>السلام عليكم ورحمة الله وبركاته وبعد ..</p>
-                <p>نظراً لحرصنا على رفع كفاءة الموظفين وتطوير مهاراتهم في قسم المختبر، وبناءً على الصلاحيات الممنوحة لنا، تم تكليفكم بتدريب الزملاء الموضح أسماؤهم أدناه على <strong>(${tasks})</strong> في قسم <strong>(${dept})</strong> على رأس العمل، وذلك من تاريخ <strong>${formattedStart}</strong> إلى تاريخ <strong>${formattedEnd}</strong>.</p>
+                <p>نظراً لحرصنا على رفع كفاءة الموظفين وتطوير مهاراتهم في قسم المختبر، وبناءً على الصلاحيات الممنوحة لنا، تم تكليفكم بتدريب الزملاء الموضح أسماؤهم أدناه على <strong>(${tasks})</strong> في قسم <strong>${dept}</strong> على رأس العمل، وذلك من تاريخ <strong>${formattedStart}</strong> إلى تاريخ <strong>${formattedEnd}</strong>.</p>
             </div>
             <p style="font-weight: 700; margin: 15px 0;">المتدربون:</p>
             ${traineesTable}
@@ -910,7 +982,7 @@ function generateDocument() {
             <div class="doc-body">
                 <p><strong>المكرم /</strong> ${emp.name}</p>
                 <p>السلام عليكم ورحمة الله وبركاته وبعد ..</p>
-                <p>نظراً لما لوحظ من تقصير في مهام العمل الموكله اليك بالقسم الموضح اعلاه ، حيث لم يتم عمل التالي:</p>
+                <p>نظراً لما لوحظ من تقصير في مهام العمل الموكلة إليكم في قسم <strong>${dept}</strong>، حيث لم يتم القيام بما يلي:</p>
                 <ol>${pointsList}</ol>
                 <p>عليه نوجه هذا الانذار اليكم لمعالجة التقصير الحاصل فوراً وعدم تكراره مستقبلاً.</p>
             </div>
@@ -918,29 +990,47 @@ function generateDocument() {
             <div class="doc-signatures"><div class="signature"><p>رئيس قسم المختبر</p><div class="line">${SETTINGS.headName}</div></div></div>
         `;
     } else if (formType === 'assignment') {
-        // تكليف داخلي
+        // تكليف داخلي وفق الهيكل التنظيمي المعتمد
+        const roleKey = document.getElementById('assignmentRole').value;
+        const role = ASSIGN_ROLES[roleKey];
         const dept = document.getElementById('assignmentDept').value;
-        if (!dept) { alert('الرجاء اختيار القسم.'); return; }
-        docHTML = `
+        if (role.needsDept && !dept) { alert('الرجاء اختيار القسم.'); return; }
+        const extras = Array.from(document.querySelectorAll('#assignmentExtras input:checked')).map(c => c.value).filter(k => k !== roleKey);
+        const startVal = document.getElementById('assignmentStart').value;
+        const startTxt = startVal ? `اعتباراً من تاريخ <strong>${formatDate(startVal)}</strong>` : 'اعتباراً من تاريخه';
+        const withApproval = document.getElementById('assignmentApproval').checked;
+        const withAck = document.getElementById('assignmentAck').checked;
+        const titleOf = k => ASSIGN_ROLES[k].needsDept ? `${ASSIGN_ROLES[k].label} ${ASSIGN_ROLES[k].deptWord}${dept}` : ASSIGN_ROLES[k].label;
+        const allKeys = [roleKey].concat(extras);
+        const titles = allKeys.map(titleOf);
+        const titlesTxt = titles.length > 1 ? titles.slice(0, -1).join('، ') + ' و' + titles[titles.length - 1] : titles[0];
+        const dutyBlocks = allKeys.map(k => {
+            const items = ASSIGN_ROLES[k].duties.map(d => `<li>${d}</li>`).join('');
+            return allKeys.length > 1 ? `<p style="margin:6px 0 2px"><strong>مهام ${titleOf(k)}:</strong></p><ul style="margin-top:0">${items}</ul>` : `<ul style="margin-top:0">${items}</ul>`;
+        }).join('');
+        docHTML = `<div class="doc-compact">
             <h1 class="doc-title">قرار تكليف داخلي</h1>
-            <table class="doc-table"><thead><tr><th>الاسم</th><th>الرقم الوظيفي</th><th>القسم المكلَّف به</th></tr></thead><tbody><tr><td>${emp.name}</td><td>${emp.id}</td><td>${dept}</td></tr></tbody></table>
+            <table class="doc-table"><thead><tr><th>الاسم</th><th>الرقم الوظيفي</th><th>المسمى الوظيفي</th><th>التكليف</th></tr></thead><tbody><tr><td>${esc(emp.name)}</td><td>${esc(emp.id)}</td><td>${esc(emp.jobTitle || '')}</td><td>${titles.join('<br>')}</td></tr></tbody></table>
             <div class="doc-body">
-                <p><strong>المكرم /</strong> ${emp.name} &nbsp;&nbsp;&nbsp;&nbsp; <strong>المحترم</strong></p>
+                <p><strong>المكرم /</strong> ${esc(emp.name)} &nbsp;&nbsp;&nbsp;&nbsp; <strong>المحترم</strong></p>
                 <p>السلام عليكم ورحمة الله وبركاته، وبعد:</p>
-                <p>فإن رئيس قسم المختبر بمستشفى سبت العلاية العام، وبناءً على الصلاحيات المخولة له بموجب قرار التكليف برئاسة قسم المختبر رقم <strong>(<span dir="ltr" style="unicode-bidi:isolate">${SETTINGS.headDecisionNo}</span>)</strong> وتاريخ <strong>${SETTINGS.headDecisionDate}</strong>، ونظراً لما تقتضيه مصلحة العمل، ولما نعهده فيكم من كفاءة وحرص،</p>
+                <p>فإن رئيس قسم المختبر وبنك الدم بمستشفى سبت العلاية العام، وبناءً على الصلاحيات المخولة له بموجب قرار التكليف برئاسة قسم المختبر رقم <strong>(<span dir="ltr" style="unicode-bidi:isolate">${SETTINGS.headDecisionNo}</span>)</strong> وتاريخ <strong>${SETTINGS.headDecisionDate}</strong>، وتطبيقاً للهيكل التنظيمي المعتمد لقسم المختبر وبنك الدم، ونظراً لما تقتضيه مصلحة العمل، ولما نعهده فيكم من كفاءة وحرص،</p>
                 <p><strong>فقد تقرر ما يلي:</strong></p>
                 <ol>
-                    <li>تكليفكم بالعمل في قسم <strong>${dept}</strong> بالمختبر، اعتباراً من تاريخه وحتى إشعار آخر.</li>
-                    <li>تتولون جميع المهام والأعمال المنوطة بالقسم، مع الالتزام بالسياسات والإجراءات المعتمدة ومعايير الجودة وسلامة المرضى.</li>
+                    <li>تكليفكم بمهام <strong>${titlesTxt}</strong> بالمختبر، ${startTxt} وحتى إشعار آخر.</li>
+                    <li>تتولون المهام التالية:${dutyBlocks}</li>
+                    <li>الالتزام بالسياسات والإجراءات المعتمدة ومعايير الجودة وسلامة المرضى، والرفع لرئيس قسم المختبر بما يستجد.</li>
                     <li>لا يترتب على هذا التكليف أي ميزة مالية أو إدارية إلا ما يقره النظام.</li>
                 </ol>
                 <p>متمنين لكم التوفيق والسداد.</p>
             </div>
-            <div class="doc-copies"><p><strong>نسخة للموظف</strong></p><p><strong>نسخة بملف الموظف بالمختبر</strong></p><p><strong>نسخة بملف التكاليف بالمختبر</strong></p><p><strong>نسخة لإدارة الحفظ والأرشيف</strong></p></div>
+            <div class="doc-copies"><p><strong>نسخة للموظف</strong></p><p><strong>نسخة بملف الموظف بالمختبر</strong></p><p><strong>نسخة بملف الهيكل التنظيمي والتكاليف بالمختبر</strong></p><p><strong>نسخة لشؤون الموظفين</strong></p></div>
             <div class="doc-signatures">
-                <div class="signature"><p>رئيس قسم المختبر</p><div class="line">${SETTINGS.headName}</div><p style="margin-top: 10px;">التوقيع: ....................</p></div>
+                <div class="signature"><p>رئيس قسم المختبر وبنك الدم</p><div class="line">${SETTINGS.headName}</div><p style="margin-top: 10px;">التوقيع: ....................</p></div>
+                ${withApproval ? `<div class="signature"><p>يُعتمد،<br>المساعد للخدمات الطبية المساندة</p><div class="line">${SETTINGS.assistantName || ''}</div><p style="margin-top: 10px;">التوقيع: ....................</p></div>` : ''}
             </div>
-        `;
+            ${withAck ? `<div style="margin-top:10px;border:1px dashed #000;padding:5px 10px;font-size:.85rem;break-inside:avoid"><strong>إقرار الموظف:</strong> أقر بأنني اطلعت على هذا التكليف واستلمت نسخة منه، وألتزم بما ورد فيه.<div style="display:flex;justify-content:space-between;margin-top:10px"><span>الاسم: ${esc(emp.name)}</span><span>التوقيع: ....................</span><span>التاريخ: ..../..../........</span></div></div>` : ''}
+        </div>`;
     } else if (formType === 'shift_cover') {
         // ... (كود تغطية المناوبة) ...
         const shiftType = document.getElementById('shiftType').value;
@@ -961,7 +1051,7 @@ function generateDocument() {
             deptStatement = `بقسم المختبر`;
         } else {
             if (!dept) { alert('الرجاء اختيار القسم.'); return; }
-            deptDisplay = dept; deptStatement = `بقسم (${dept})`;
+            deptDisplay = dept; deptStatement = `في قسم ${dept}`;
         }
         const reasonDisplay = (reason === 'أخرى') ? otherReason : reason;
         const formattedDate = formatDate(date);
@@ -1251,6 +1341,7 @@ function openManageModal() {
     updateDataStatus();
     document.getElementById('set_headName').value = SETTINGS.headName;
     document.getElementById('set_directorName').value = SETTINGS.directorName;
+    document.getElementById('set_assistantName').value = SETTINGS.assistantName || '';
     switchManageTab('list');
     document.getElementById('manageModal').style.display = 'block';
 }
@@ -1422,6 +1513,7 @@ function importBackup(input) {
 function saveSettings() {
     SETTINGS.headName = document.getElementById('set_headName').value.trim() || SETTINGS.headName;
     SETTINGS.directorName = document.getElementById('set_directorName').value.trim() || SETTINGS.directorName;
+    SETTINGS.assistantName = document.getElementById('set_assistantName').value.trim() || SETTINGS.assistantName;
     safeSet(SETTINGS_KEY, JSON.stringify(SETTINGS));
     showToast('تم حفظ الإعدادات');
 }
