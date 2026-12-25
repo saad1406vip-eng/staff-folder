@@ -807,3 +807,7 @@ textarea.form-control {
 .document-area .doc-compact.multi .doc-body { font-size: .84rem; }
 .document-area .doc-compact.multi .doc-title { margin-bottom: 6px; }
 .document-area .doc-compact.multi .doc-signatures { margin-top: 8px; }
+/* تصغير تلقائي ليتسع النموذج الإداري في صفحة واحدة */
+.document-area.fit1 { zoom: 0.94; }
+.document-area.fit2 { zoom: 0.88; }
+.document-area.fit3 { zoom: 0.82; }

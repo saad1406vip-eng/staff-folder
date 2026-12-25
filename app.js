@@ -588,6 +588,15 @@ function printDocument(innerHTML, opts = {}) {
     [modal, printModal, generatorModal, document.getElementById('manageModal'), document.getElementById('sectionsModal')].forEach(m => { if (m) m.style.display = 'none'; });
 
     buildSheets(innerHTML, letterhead, landscape);
+    // النماذج الإدارية: إذا زادت عن صفحة واحدة، يُصغَّر الخط تدريجياً حتى تتسع في صفحة واحدة (بحد أدنى 82%)
+    if (innerHTML.indexOf('class="document-area"') !== -1 && document.querySelectorAll('#printContent .sheet').length > 1) {
+        let fitted = false;
+        for (const lvl of [1, 2, 3]) {
+            buildSheets(innerHTML.replace('class="document-area"', `class="document-area fit${lvl}"`), letterhead, landscape);
+            if (document.querySelectorAll('#printContent .sheet').length === 1) { fitted = true; break; }
+        }
+        if (!fitted) buildSheets(innerHTML, letterhead, landscape);
+    }
     if (IS_IOS) document.getElementById('printRoot').classList.add('ios');
     document.body.classList.add('is-printing');
     // انتظار تحميل صورة الترويسة في كل الصفحات قبل الطباعة (بعض الأجهزة تطبع قبل ظهورها)
