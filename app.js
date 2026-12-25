@@ -47,6 +47,85 @@ let SETTINGS = Object.assign({ headName: 'سعد علي سعد القرني', di
     headDecisionNo: '3830-48-000485', headDecisionDate: '1448/03/26هـ' },
     (() => { try { return JSON.parse(safeGet(SETTINGS_KEY) || '{}'); } catch (e) { return {}; } })());
 
+// ============ أقسام المختبر ============
+// قائمة الأقسام المستخدمة في كل النماذج الإدارية (تُحفظ ضمن الإعدادات وتُزامن)
+const DEFAULT_LAB_SECTIONS = ['استقبال العينات وسحب الدم', 'الكيمياء الحيوية والهرمونات', 'الفيروسات والأمصال', 'أمراض الدم', 'بنك الدم', 'الأحياء الدقيقة والطفيليات'];
+const DEPT_SELECT_IDS = ['trainingDept', 'trainerDept', 'warningDept', 'assignmentDept', 'shiftDept', 'memoDept'];
+function getLabSections() {
+    return (Array.isArray(SETTINGS.labSections) && SETTINGS.labSections.length) ? SETTINGS.labSections.slice() : DEFAULT_LAB_SECTIONS.slice();
+}
+function populateDeptSelects() {
+    const list = getLabSections();
+    DEPT_SELECT_IDS.forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const cur = sel.value;
+        sel.innerHTML = '<option value="">-- اختر القسم --</option>' + list.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+        if (cur && list.includes(cur)) sel.value = cur;
+    });
+}
+let sectionsDraft = [];
+function openSectionsModal() {
+    sectionsDraft = getLabSections();
+    renderSectionsList();
+    document.getElementById('sectionsModal').style.display = 'block';
+}
+function closeSectionsModal() { document.getElementById('sectionsModal').style.display = 'none'; }
+function readSectionsInputs() {
+    document.querySelectorAll('#sectionsList .sec-name').forEach((inp, i) => { sectionsDraft[i] = inp.value; });
+}
+function renderSectionsList() {
+    const box = document.getElementById('sectionsList');
+    box.innerHTML = sectionsDraft.map((s, i) => `
+        <div class="sec-row">
+            <span class="sec-num">${i + 1}</span>
+            <input class="form-control sec-name" value="${esc(s)}" placeholder="اسم القسم">
+            <button type="button" class="btn btn-light sec-btn" title="أعلى" onclick="moveSection(${i},-1)" ${i === 0 ? 'disabled' : ''}>▲</button>
+            <button type="button" class="btn btn-light sec-btn" title="أسفل" onclick="moveSection(${i},1)" ${i === sectionsDraft.length - 1 ? 'disabled' : ''}>▼</button>
+            <button type="button" class="btn sec-btn sec-del" title="حذف" onclick="deleteSection(${i})"><i class="fas fa-trash"></i></button>
+        </div>`).join('') || '<p class="hint">لا توجد أقسام — أضف قسماً جديداً.</p>';
+}
+function moveSection(i, d) {
+    readSectionsInputs();
+    const k = i + d;
+    if (k < 0 || k >= sectionsDraft.length) return;
+    [sectionsDraft[i], sectionsDraft[k]] = [sectionsDraft[k], sectionsDraft[i]];
+    renderSectionsList();
+}
+function deleteSection(i) {
+    readSectionsInputs();
+    if (!confirm(`حذف قسم "${sectionsDraft[i] || ''}"؟`)) return;
+    sectionsDraft.splice(i, 1);
+    renderSectionsList();
+}
+function addSection() {
+    readSectionsInputs();
+    const inp = document.getElementById('newSectionName');
+    const name = inp.value.trim();
+    if (!name) { inp.focus(); return; }
+    if (sectionsDraft.map(s => s.trim()).includes(name)) { showToast('القسم موجود مسبقاً'); return; }
+    sectionsDraft.push(name);
+    inp.value = '';
+    renderSectionsList();
+}
+function saveSections() {
+    readSectionsInputs();
+    const clean = [];
+    sectionsDraft.forEach(s => { const t = String(s || '').trim(); if (t && !clean.includes(t)) clean.push(t); });
+    if (!clean.length) { alert('أضف قسماً واحداً على الأقل.'); return; }
+    SETTINGS.labSections = clean;
+    safeSet(SETTINGS_KEY, JSON.stringify(SETTINGS));
+    populateDeptSelects();
+    closeSectionsModal();
+    showToast('تم حفظ أقسام المختبر');
+}
+function resetSections() {
+    if (!confirm('استعادة قائمة الأقسام الافتراضية؟')) return;
+    sectionsDraft = DEFAULT_LAB_SECTIONS.slice();
+    renderSectionsList();
+}
+document.addEventListener('DOMContentLoaded', populateDeptSelects);
+
 function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -475,7 +554,8 @@ function buildSheets(innerHTML, letterhead, landscape) {
         if (node.nodeType === 1 && node.tagName === 'TABLE' && node.tBodies[0] && node.tBodies[0].rows.length > 1) {
             splitTable(node); return;
         }
-        if (node.nodeType === 1 && node.children.length > 1 && !NO_SPLIT_TAGS.includes(node.tagName)) {
+        const keepWhole = node.nodeType === 1 && node.classList && (node.classList.contains('doc-signatures') || node.classList.contains('signature'));
+        if (node.nodeType === 1 && node.children.length > 1 && !NO_SPLIT_TAGS.includes(node.tagName) && !keepWhole) {
             const tpl = node.cloneNode(false);
             chain.push(tpl);
             const shell = tpl.cloneNode(false);
@@ -505,16 +585,23 @@ function printDocument(innerHTML, opts = {}) {
     pageStyle.textContent = `@media print { @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 0; } }`;
 
     // إغلاق أي نافذة مفتوحة حتى لا تظهر في الطباعة
-    [modal, printModal, generatorModal, document.getElementById('manageModal')].forEach(m => { if (m) m.style.display = 'none'; });
+    [modal, printModal, generatorModal, document.getElementById('manageModal'), document.getElementById('sectionsModal')].forEach(m => { if (m) m.style.display = 'none'; });
 
     buildSheets(innerHTML, letterhead, landscape);
     if (IS_IOS) document.getElementById('printRoot').classList.add('ios');
     document.body.classList.add('is-printing');
-    window.print();
+    // انتظار تحميل صورة الترويسة في كل الصفحات قبل الطباعة (بعض الأجهزة تطبع قبل ظهورها)
+    const imgs = Array.from(document.querySelectorAll('#printContent img'));
+    const ready = imgs.map(im => (im.complete && im.naturalWidth) ? Promise.resolve() :
+        new Promise(res => { im.onload = im.onerror = res; }));
+    Promise.race([Promise.all(ready).then(() => Promise.all(imgs.map(im => im.decode ? im.decode().catch(() => {}) : null))),
+                  new Promise(res => setTimeout(res, 2500))])
+        .then(() => requestAnimationFrame(() => requestAnimationFrame(() => window.print())));
 }
 
 function openGeneratorModal() {
     document.body.classList.remove('is-printing');
+    populateDeptSelects();
     const select = document.getElementById('formEmployee');
     select.innerHTML = '<option value="">-- اختر الموظف --</option>';
     employees.forEach(emp => {
@@ -840,7 +927,7 @@ function generateDocument() {
                 <tbody><tr><td>${emp.name}</td><td>${deptDisplay}</td><td>${emp.id}</td></tr></tbody>
             </table>
             <div class="doc-body">
-                <p><strong>المكرم /</strong> ${emp.name} &nbsp;&nbsp;&nbsp; <strong>الرقم الوظيفي:</strong> ${emp.id}</p>
+                <p><strong>المكرم /</strong> ${emp.name}</p>
                 <p>السلام عليكم ورحمة الله وبركاته وبعد ..</p>
                 <p>نظراً لحرصنا على تجويد العمل والارتقاء بمهارات الموظفين العاملين في المختبر،</p>
                 <p>عليه نأمل منكم التدريب على رأس العمل في قسم <strong>${dept}</strong>${device ? ` على جهاز <strong><span dir="ltr" style="unicode-bidi:isolate">${device}</span></strong>` : ''} لمدة <strong>(${days})</strong> يوماً اعتباراً من تاريخه.</p>
@@ -873,7 +960,7 @@ function generateDocument() {
             <h1 class="doc-title">تكليف بتدريب داخلي</h1>
             <table class="doc-table"><thead><tr><th>اسم المدرب</th><th>الرقم الوظيفي</th><th>القسم</th></tr></thead><tbody><tr><td>${trainer.name}</td><td>${trainer.id}</td><td>${dept}</td></tr></tbody></table>
             <div class="doc-body">
-                <p><strong>المكرم /</strong> ${trainer.name} &nbsp;&nbsp;&nbsp; <strong>الرقم الوظيفي:</strong> ${trainer.id}</p>
+                <p><strong>المكرم /</strong> ${trainer.name}</p>
                 <p>السلام عليكم ورحمة الله وبركاته وبعد ..</p>
                 <p>نظراً لحرصنا على رفع كفاءة الموظفين وتطوير مهاراتهم في قسم المختبر، وبناءً على الصلاحيات الممنوحة لنا، تم تكليفكم بتدريب الزملاء الموضح أسماؤهم أدناه على <strong>(${tasks})</strong> في قسم <strong>${dept}</strong> على رأس العمل، وذلك من تاريخ <strong>${formattedStart}</strong> إلى تاريخ <strong>${formattedEnd}</strong>.</p>
             </div>
@@ -893,13 +980,12 @@ function generateDocument() {
             <h1 class="doc-title">إنذار داخلي</h1>
             <table class="doc-table"><thead><tr><th>الاسم</th><th>القسم</th><th>الرقم الوظيفي</th></tr></thead><tbody><tr><td>${emp.name}</td><td>${dept}</td><td>${emp.id}</td></tr></tbody></table>
             <div class="doc-body">
-                <p><strong>المكرم /</strong> ${emp.name} &nbsp;&nbsp;&nbsp; <strong>الرقم الوظيفي:</strong> ${emp.id}</p>
+                <p><strong>المكرم /</strong> ${emp.name}</p>
                 <p>السلام عليكم ورحمة الله وبركاته وبعد ..</p>
                 <p>نظراً لما لوحظ من تقصير في مهام العمل الموكلة إليكم في قسم <strong>${dept}</strong>، حيث لم يتم القيام بما يلي:</p>
                 <ol>${pointsList}</ol>
                 <p>عليه نوجه هذا الانذار اليكم لمعالجة التقصير الحاصل فوراً وعدم تكراره مستقبلاً.</p>
             </div>
-            <div class="doc-note"><p>ملاحظة: الانذارات تؤخذ بعين الاعتبار في التقييم الوظيفي للموظف.</p></div>
             <div class="doc-copies"><p><strong>نسخه للموظف</strong></p><p><strong>نسخه لاداره المتابعه</strong></p><p><strong>نسخه بملف الموظف</strong></p><p><strong>نسخه بملف الانذارات والجزاءات بالمختبر</strong></p></div>
             <div class="doc-signatures"><div class="signature"><p>رئيس قسم المختبر</p><div class="line">${SETTINGS.headName}</div></div></div>
         `;
@@ -919,10 +1005,10 @@ function generateDocument() {
         const titles = allKeys.map(titleOf);
         const titlesTxt = titles.length > 1 ? titles.slice(0, -1).join('، ') + ' و' + titles[titles.length - 1] : titles[0];
         const dutyBlocks = allKeys.map(k => {
-            const items = ASSIGN_ROLES[k].duties.slice(0, allKeys.length > 1 ? 3 : 99).map(d => `<li>${d}</li>`).join('');
+            const items = ASSIGN_ROLES[k].duties.map(d => `<li>${d}</li>`).join('');
             return allKeys.length > 1 ? `<p style="margin:6px 0 2px"><strong>مهام ${titleOf(k)}:</strong></p><ul style="margin-top:0">${items}</ul>` : `<ul style="margin-top:0">${items}</ul>`;
         }).join('');
-        docHTML = `<div class="doc-compact${allKeys.length > 1 ? ' multi' : ''}">
+        docHTML = `<div class="doc-compact">
             <h1 class="doc-title">قرار تكليف داخلي</h1>
             <table class="doc-table"><thead><tr><th>الاسم</th><th>الرقم الوظيفي</th><th>المسمى الوظيفي</th><th>التكليف</th></tr></thead><tbody><tr><td>${esc(emp.name)}</td><td>${esc(emp.id)}</td><td>${esc(emp.jobTitle || '')}</td><td>${titles.join('<br>')}</td></tr></tbody></table>
             <div class="doc-body">
@@ -976,7 +1062,7 @@ function generateDocument() {
             <h1 class="doc-title">تكليف بتغطية مناوبة</h1>
             <table class="doc-table"><thead><tr><th>الاسم</th><th>الرقم الوظيفي</th><th>القسم</th></tr></thead><tbody><tr><td>${emp.name}</td><td>${emp.id}</td><td>${deptDisplay}</td></tr></tbody></table>
             <div class="doc-body">
-                <p><strong>المكرم /</strong> ${emp.name} &nbsp;&nbsp;&nbsp; <strong>الرقم الوظيفي:</strong> ${emp.id}</p>
+                <p><strong>المكرم /</strong> ${emp.name}</p>
                 <p>السلام عليكم ورحمة الله وبركاته،</p>
                 <p>نظراً لوجود عجز طارئ في مناوبة <strong>(${shiftType})</strong> ${deptStatement}، بسبب <strong>(${reasonDisplay})</strong>، وحرصاً على استمرارية تقديم الخدمة للمرضى وعدم تعطّل العمل،</p>
                 <p>عليه، تم تكليفكم بتغطية المناوبة المذكورة يوم <strong>(${shiftDay})</strong> بتاريخ <strong>${formattedDate}</strong> من الساعة <strong>(${formattedFrom})</strong> إلى الساعة <strong>(${formattedTo})</strong>، وتشمل التغطية جميع مهام القسم المعتادة خلال فترة المناوبة.</p>
@@ -991,16 +1077,17 @@ function generateDocument() {
         const datetime = document.getElementById('absenceDateTime').value;
         const notes = document.getElementById('absenceNotes').value;
         if (!datetime) { alert('الرجاء إدخال التاريخ.'); return; }
-        const formattedDateTime = formatDateTime(datetime);
+        const [absD, absT] = datetime.split('T');
+        const absDay = formatDayDate(absD), absTime = formatTime(absT || '');
         const notesSection = notes ? `<p><strong>ملاحظات:</strong> ${notes}</p>` : '';
         docHTML = `
             <h1 class="doc-title">خطاب غياب عن العمل</h1>
             <p style="text-align:center; font-size:1rem; margin-bottom:15px;"><strong>إلى:</strong> إدارة مراقبة انتظام الموارد البشرية</p>
             <table class="doc-table"><thead><tr><th>الاسم</th><th>الرقم الوظيفي</th><th>القسم</th></tr></thead><tbody><tr><td>${emp.name}</td><td>${emp.id}</td><td>قسم المختبر</td></tr></tbody></table>
             <div class="doc-body">
-                <p><strong>الموضوع:</strong> غياب عن العمل بتاريخ <strong>${formattedDateTime}</strong></p>
+                <p><strong>الموضوع:</strong> غياب عن العمل ${absDay}</p>
                 <p>السلام عليكم ورحمة الله وبركاته وبعد ..</p>
-                <p>نفيدكم بأن الموظف الموضح بياناته أعلاه قد تغيب عن العمل خلال فترة عمله المجدولة بتاريخ <strong>${formattedDateTime}</strong>، دون إشعار مسبق أو عذر مقبول، مما ترتب عليه نقص مفاجئ في القوى العاملة خلال فترة العمل.</p>
+                <p>نفيدكم بأن الموظف الموضح بياناته أعلاه قد تغيب عن العمل <strong>${absDay}</strong> في فترة عمله المجدولة التي تبدأ الساعة <strong>${absTime}</strong>، دون إشعار مسبق أو عذر مقبول، مما ترتب عليه نقص مفاجئ في القوى العاملة خلال فترة العمل.</p>
                 <p>وقد استدعى ذلك إعادة توزيع الموظفين الموجودين وتغطية مهام الموظف المذكور، الأمر الذي أثر على التوزيع التشغيلي للمختبر وأوجد إرباكاً في خطة العمل المعتمدة، وحمّل بقية الفريق مهام إضافية لتغطية النقص لضمان استمرارية العمل وعدم تأثر الخدمة المقدمة للمرضى والمراجعين.</p>
                 ${notesSection}
                 <p>عليه نأمل من إدارتكم اتخاذ الإجراءات النظامية اللازمة حيال هذا الغياب وفقاً للوائح والأنظمة المعمول بها.</p>
@@ -1244,6 +1331,7 @@ window.onclick = function(event) {
     if (event.target == printModal) closePrintModal();
     if (event.target == generatorModal) closeGeneratorModal();
     if (event.target == document.getElementById('manageModal')) closeManageModal();
+    if (event.target == document.getElementById('sectionsModal')) closeSectionsModal();
 }
 
 // ============ إدارة الموظفين ============

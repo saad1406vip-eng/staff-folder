@@ -36,6 +36,7 @@
             <button onclick="shareAll()" class="btn btn-secondary"><i class="fas fa-share-alt"></i> مشاركة القائمة</button>
             <button onclick="openGeneratorModal()" class="btn btn-generator"><i class="fas fa-file-signature"></i> توليد نموذج إداري</button>
             <button onclick="openManageModal()" class="btn btn-manage"><i class="fas fa-user-gear"></i> إدارة الموظفين</button>
+            <button onclick="openSectionsModal()" class="btn btn-sections"><i class="fas fa-sitemap"></i> أقسام المختبر</button>
         </div>
 
 
@@ -592,6 +593,24 @@
         </div>
     </div>
 
+    <!-- نافذة أقسام المختبر -->
+    <div id="sectionsModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeSectionsModal()">&times;</span>
+            <h2><i class="fas fa-sitemap"></i> أقسام المختبر</h2>
+            <p class="hint">هذه الأقسام تظهر في قوائم "القسم" بكل النماذج الإدارية. عدّل الاسم مباشرة، أو رتّب، أو احذف، ثم اضغط حفظ.</p>
+            <div id="sectionsList" class="sections-list"></div>
+            <div class="sec-add">
+                <input id="newSectionName" class="form-control" placeholder="اسم قسم جديد" onkeydown="if(event.key==='Enter'){event.preventDefault();addSection();}">
+                <button type="button" class="btn btn-primary" onclick="addSection()"><i class="fas fa-plus"></i> إضافة</button>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-primary btn-block" onclick="saveSections()"><i class="fas fa-save"></i> حفظ</button>
+                <button type="button" class="btn btn-light btn-block" onclick="resetSections()"><i class="fas fa-rotate-left"></i> الافتراضي</button>
+            </div>
+        </div>
+    </div>
+
     <!-- نافذة إدارة الموظفين -->
     <div id="manageModal" class="modal">
         <div class="modal-content modal-wide">
@@ -670,8 +689,8 @@
     <div id="toast" class="toast"></div>
     <div id="printRoot"><div id="printContent"></div></div>
 
-        <script src="data.js?v=7"></script>
-    <script src="app.js?v=10"></script>
+        <script src="data.js?v=9"></script>
+    <script src="app.js?v=11"></script>
     <script>window.LabSyncSeed = function () { if (!isLocalData()) persistEmployees(); };</script>
 </body>
 </html>
