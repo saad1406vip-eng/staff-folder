@@ -676,6 +676,17 @@ textarea.form-control {
    ========================================= */
 .btn-manage { background-color: #E65100; color: #fff; }
 .btn-manage:hover { background-color: #BF360C; }
+.btn-sections { background-color: #00796B; color: #fff; }
+.btn-sections:hover { background-color: #004D40; }
+.sections-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; max-height: 50vh; overflow-y: auto; }
+.sec-row { display: flex; align-items: center; gap: 6px; }
+.sec-row .sec-name { flex: 1; margin: 0; }
+.sec-num { min-width: 22px; text-align: center; font-weight: 700; color: #00796B; }
+.sec-btn { padding: 8px 10px; min-width: 38px; }
+.sec-btn:disabled { opacity: .35; }
+.sec-del { background: #fdeaea; color: #c62828; }
+.sec-add { display: flex; gap: 8px; margin-bottom: 12px; }
+.sec-add .form-control { flex: 1; margin: 0; }
 .btn-danger { background-color: #C62828; color: #fff; }
 .btn-danger:hover { background-color: #8E0000; }
 

@@ -47,6 +47,85 @@ let SETTINGS = Object.assign({ headName: 'سعد علي سعد القرني', di
     headDecisionNo: '3830-48-000485', headDecisionDate: '1448/03/26هـ' },
     (() => { try { return JSON.parse(safeGet(SETTINGS_KEY) || '{}'); } catch (e) { return {}; } })());
 
+// ============ أقسام المختبر ============
+// قائمة الأقسام المستخدمة في كل النماذج الإدارية (تُحفظ ضمن الإعدادات وتُزامن)
+const DEFAULT_LAB_SECTIONS = ['استقبال العينات وسحب الدم', 'الكيمياء الحيوية والهرمونات', 'الفيروسات والأمصال', 'أمراض الدم', 'بنك الدم', 'الأحياء الدقيقة والطفيليات'];
+const DEPT_SELECT_IDS = ['trainingDept', 'trainerDept', 'warningDept', 'assignmentDept', 'shiftDept', 'memoDept'];
+function getLabSections() {
+    return (Array.isArray(SETTINGS.labSections) && SETTINGS.labSections.length) ? SETTINGS.labSections.slice() : DEFAULT_LAB_SECTIONS.slice();
+}
+function populateDeptSelects() {
+    const list = getLabSections();
+    DEPT_SELECT_IDS.forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const cur = sel.value;
+        sel.innerHTML = '<option value="">-- اختر القسم --</option>' + list.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+        if (cur && list.includes(cur)) sel.value = cur;
+    });
+}
+let sectionsDraft = [];
+function openSectionsModal() {
+    sectionsDraft = getLabSections();
+    renderSectionsList();
+    document.getElementById('sectionsModal').style.display = 'block';
+}
+function closeSectionsModal() { document.getElementById('sectionsModal').style.display = 'none'; }
+function readSectionsInputs() {
+    document.querySelectorAll('#sectionsList .sec-name').forEach((inp, i) => { sectionsDraft[i] = inp.value; });
+}
+function renderSectionsList() {
+    const box = document.getElementById('sectionsList');
+    box.innerHTML = sectionsDraft.map((s, i) => `
+        <div class="sec-row">
+            <span class="sec-num">${i + 1}</span>
+            <input class="form-control sec-name" value="${esc(s)}" placeholder="اسم القسم">
+            <button type="button" class="btn btn-light sec-btn" title="أعلى" onclick="moveSection(${i},-1)" ${i === 0 ? 'disabled' : ''}>▲</button>
+            <button type="button" class="btn btn-light sec-btn" title="أسفل" onclick="moveSection(${i},1)" ${i === sectionsDraft.length - 1 ? 'disabled' : ''}>▼</button>
+            <button type="button" class="btn sec-btn sec-del" title="حذف" onclick="deleteSection(${i})"><i class="fas fa-trash"></i></button>
+        </div>`).join('') || '<p class="hint">لا توجد أقسام — أضف قسماً جديداً.</p>';
+}
+function moveSection(i, d) {
+    readSectionsInputs();
+    const k = i + d;
+    if (k < 0 || k >= sectionsDraft.length) return;
+    [sectionsDraft[i], sectionsDraft[k]] = [sectionsDraft[k], sectionsDraft[i]];
+    renderSectionsList();
+}
+function deleteSection(i) {
+    readSectionsInputs();
+    if (!confirm(`حذف قسم "${sectionsDraft[i] || ''}"؟`)) return;
+    sectionsDraft.splice(i, 1);
+    renderSectionsList();
+}
+function addSection() {
+    readSectionsInputs();
+    const inp = document.getElementById('newSectionName');
+    const name = inp.value.trim();
+    if (!name) { inp.focus(); return; }
+    if (sectionsDraft.map(s => s.trim()).includes(name)) { showToast('القسم موجود مسبقاً'); return; }
+    sectionsDraft.push(name);
+    inp.value = '';
+    renderSectionsList();
+}
+function saveSections() {
+    readSectionsInputs();
+    const clean = [];
+    sectionsDraft.forEach(s => { const t = String(s || '').trim(); if (t && !clean.includes(t)) clean.push(t); });
+    if (!clean.length) { alert('أضف قسماً واحداً على الأقل.'); return; }
+    SETTINGS.labSections = clean;
+    safeSet(SETTINGS_KEY, JSON.stringify(SETTINGS));
+    populateDeptSelects();
+    closeSectionsModal();
+    showToast('تم حفظ أقسام المختبر');
+}
+function resetSections() {
+    if (!confirm('استعادة قائمة الأقسام الافتراضية؟')) return;
+    sectionsDraft = DEFAULT_LAB_SECTIONS.slice();
+    renderSectionsList();
+}
+document.addEventListener('DOMContentLoaded', populateDeptSelects);
+
 function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -505,16 +584,23 @@ function printDocument(innerHTML, opts = {}) {
     pageStyle.textContent = `@media print { @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 0; } }`;
 
     // إغلاق أي نافذة مفتوحة حتى لا تظهر في الطباعة
-    [modal, printModal, generatorModal, document.getElementById('manageModal')].forEach(m => { if (m) m.style.display = 'none'; });
+    [modal, printModal, generatorModal, document.getElementById('manageModal'), document.getElementById('sectionsModal')].forEach(m => { if (m) m.style.display = 'none'; });
 
     buildSheets(innerHTML, letterhead, landscape);
     if (IS_IOS) document.getElementById('printRoot').classList.add('ios');
     document.body.classList.add('is-printing');
-    window.print();
+    // انتظار تحميل صورة الترويسة في كل الصفحات قبل الطباعة (بعض الأجهزة تطبع قبل ظهورها)
+    const imgs = Array.from(document.querySelectorAll('#printContent img'));
+    const ready = imgs.map(im => (im.complete && im.naturalWidth) ? Promise.resolve() :
+        new Promise(res => { im.onload = im.onerror = res; }));
+    Promise.race([Promise.all(ready).then(() => Promise.all(imgs.map(im => im.decode ? im.decode().catch(() => {}) : null))),
+                  new Promise(res => setTimeout(res, 2500))])
+        .then(() => requestAnimationFrame(() => requestAnimationFrame(() => window.print())));
 }
 
 function openGeneratorModal() {
     document.body.classList.remove('is-printing');
+    populateDeptSelects();
     const select = document.getElementById('formEmployee');
     select.innerHTML = '<option value="">-- اختر الموظف --</option>';
     employees.forEach(emp => {
@@ -828,7 +914,6 @@ function generateDocument() {
                 <ol>${pointsList}</ol>
                 <p>عليه نوجه هذا الانذار اليكم لمعالجة التقصير الحاصل فوراً وعدم تكراره مستقبلاً.</p>
             </div>
-            <div class="doc-note"><p>ملاحظة: الانذارات تؤخذ بعين الاعتبار في التقييم الوظيفي للموظف.</p></div>
             <div class="doc-copies"><p><strong>نسخه للموظف</strong></p><p><strong>نسخه لاداره المتابعه</strong></p><p><strong>نسخه بملف الموظف</strong></p><p><strong>نسخه بملف الانذارات والجزاءات بالمختبر</strong></p></div>
             <div class="doc-signatures"><div class="signature"><p>رئيس قسم المختبر</p><div class="line">${SETTINGS.headName}</div></div></div>
         `;
@@ -1155,6 +1240,7 @@ window.onclick = function(event) {
     if (event.target == printModal) closePrintModal();
     if (event.target == generatorModal) closeGeneratorModal();
     if (event.target == document.getElementById('manageModal')) closeManageModal();
+    if (event.target == document.getElementById('sectionsModal')) closeSectionsModal();
 }
 
 // ============ إدارة الموظفين ============
